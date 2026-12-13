@@ -27,7 +27,6 @@ import (
 	"fmt"
 	"math"
 	"strconv"
-	"strings"
 	"unicode/utf8"
 )
 
@@ -233,21 +232,18 @@ func uint64ToInt64(v uint64) (int64, error) {
 // Converts n to a double Value if it is written with a fraction or an exponent,
 // and to an integer Value, which must fit in int64, otherwise.
 func newValueFromNumber(n json.Number) (*Value, error) {
-	if strings.ContainsAny(n.String(), ".eE") {
-		f, err := n.Float64()
-		if err != nil {
-			return nil, fmt.Errorf("invalid json.Number: %w", err)
-		}
-		return NewValueDouble(f), nil
-	}
 	i, err := n.Int64()
+	if err == nil {
+		return NewValueInt(i), nil
+	}
 	if errors.Is(err, strconv.ErrRange) {
 		return nil, fmt.Errorf("json.Number value %s overflows int64", n)
 	}
+	f, err := n.Float64()
 	if err != nil {
 		return nil, fmt.Errorf("invalid json.Number: %w", err)
 	}
-	return NewValueInt(i), nil
+	return NewValueDouble(f), nil
 }
 
 // Returns an error if v contains a NaN or ±Inf double, which payloads stored as JSON cannot hold.
