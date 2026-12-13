@@ -1,6 +1,7 @@
 package qdrant_test
 
 import (
+	"encoding/json"
 	"math"
 	"testing"
 
@@ -45,6 +46,9 @@ func TestNewValue(t *testing.T) {
 		{uint64(math.MaxInt64), qdrant.NewValueInt(math.MaxInt64)},
 		{float32(1.5), qdrant.NewValueDouble(1.5)},
 		{float64(1.5), qdrant.NewValueDouble(1.5)},
+		{json.Number("9007199254740993"), qdrant.NewValueInt(9007199254740993)},
+		{json.Number("1.5"), qdrant.NewValueDouble(1.5)},
+		{json.Number("1e3"), qdrant.NewValueDouble(1000)},
 		{"v", qdrant.NewValueString("v")},
 		{[]byte("raw"), qdrant.NewValueString("cmF3")},
 		{map[string]any{"k": "v"}, qdrant.NewValueStruct(structValue)},
@@ -128,6 +132,7 @@ func TestNewValue_Errors(t *testing.T) {
 		map[string]float32{"k": float32(math.Inf(-1))},
 		[]any{map[string]any{"k": math.NaN()}},
 		[]map[string]any{{"k": math.NaN()}},
+		json.Number("v"),
 		nan,
 		&qdrant.Struct{Fields: map[string]*qdrant.Value{"k": nan}},
 		&qdrant.ListValue{Values: []*qdrant.Value{nan}},
@@ -170,6 +175,7 @@ func TestNewValue_CheckErrorMessages(t *testing.T) {
 		{[]uint64{1, math.MaxUint64}, overflow},
 		{[]uint{1, math.MaxUint}, overflow},
 		{map[string]uint64{"k": math.MaxUint64}, overflow},
+		{json.Number("9223372036854775808"), "json.Number value 9223372036854775808 overflows int64"},
 	}
 	for _, tt := range tests {
 		_, err := qdrant.NewValue(tt.input)
