@@ -22,8 +22,11 @@ package qdrant
 
 import (
 	"encoding/base64"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
+	"strconv"
 	"unicode/utf8"
 )
 
@@ -39,6 +42,7 @@ import (
 //	║ int, int8, int16, int32, int64                         │ stored as IntegerValue                     ║
 //	║ uint, uint8, uint16, uint32, uint64                    │ stored as IntegerValue (must fit in int64) ║
 //	║ float32, float64                                       │ stored as DoubleValue                      ║
+//	║ json.Number                                            │ stored as IntegerValue or DoubleValue      ║
 //	║ string                                                 │ stored as StringValue (must be valid UTF-8)║
 //	║ []byte                                                 │ stored as StringValue (base64-encoded)     ║
 //	║ *Value                                                 │ returned as-is (nil as NullValue)          ║
@@ -130,6 +134,8 @@ func newValue(v any) (*Value, error) {
 		return NewValueDouble(float64(v)), nil
 	case float64:
 		return NewValueDouble(v), nil
+	case json.Number:
+		return newValueFromNumber(v)
 	case string:
 		if err := checkUTF8(v); err != nil {
 			return nil, err
@@ -221,6 +227,23 @@ func uint64ToInt64(v uint64) (int64, error) {
 		return 0, fmt.Errorf("uint64 value %d overflows int64", v)
 	}
 	return int64(v), nil
+}
+
+// Converts n to an integer Value if it is written as an integer, which must fit in int64,
+// and to a double Value otherwise.
+func newValueFromNumber(n json.Number) (*Value, error) {
+	i, err := n.Int64()
+	if err == nil {
+		return NewValueInt(i), nil
+	}
+	if errors.Is(err, strconv.ErrRange) {
+		return nil, fmt.Errorf("json.Number value %s overflows int64", n)
+	}
+	f, err := n.Float64()
+	if err != nil {
+		return nil, fmt.Errorf("invalid json.Number: %w", err)
+	}
+	return NewValueDouble(f), nil
 }
 
 // Returns an error if v contains a NaN or ±Inf double, which payloads stored as JSON cannot hold.
