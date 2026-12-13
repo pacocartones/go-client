@@ -236,7 +236,7 @@ func newValueFromNumber(n json.Number) (*Value, error) {
 	if err == nil {
 		return NewValueInt(i), nil
 	}
-	if errors.Is(err, strconv.ErrRange) {
+	if n == "" && errors.Is(err, strconv.ErrRange) {
 		return nil, fmt.Errorf("json.Number value %s overflows int64", n)
 	}
 	f, err := n.Float64()
